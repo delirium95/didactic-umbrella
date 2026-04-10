@@ -1,0 +1,60 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: api-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: api.rules
+      rules:
+        - alert: HighErrorRate
+          expr: |
+            rate(django_http_responses_total_by_status_total{status=~"5..", namespace="api-production"}[5m])
+            /
+            rate(django_http_responses_total_by_status_total{namespace="api-production"}[5m]) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "API 5xx error rate above 5%"
+            description: "{{ $value | humanizePercentage }} of requests are failing with 5xx errors."
+
+        - alert: HighLatencyP99
+          expr: |
+            histogram_quantile(0.99,
+              rate(django_http_requests_latency_seconds_bucket{namespace="api-production"}[5m])
+            ) > 2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "API p99 latency above 2s"
+
+        - alert: PodNotReady
+          expr: kube_pod_status_ready{condition="false", namespace="api-production"} == 1
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod {{ $labels.pod }} is not ready"
+
+        - alert: PostgresDown
+          expr: kube_statefulset_status_ready_replicas{statefulset="postgres", namespace="api-production"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Postgres StatefulSet has 0 ready replicas"
+
+        - alert: HPAMaxedOut
+          expr: |
+            kube_horizontalpodautoscaler_status_current_replicas{namespace="api-production"}
+            ==
+            kube_horizontalpodautoscaler_spec_max_replicas{namespace="api-production"}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "HPA has reached maximum replicas — consider raising maxReplicas"

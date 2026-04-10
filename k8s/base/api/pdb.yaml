@@ -1,0 +1,10 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-pdb
+  namespace: api-production
+spec:
+  minAvailable: 1       # at least 1 pod stays running during node drain / cluster upgrade
+  selector:
+    matchLabels:
+      app: api

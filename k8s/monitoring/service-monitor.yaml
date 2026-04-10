@@ -1,0 +1,20 @@
+# Tells Prometheus (via kube-prometheus-stack) to scrape /metrics from the API pods.
+# Requires prometheus-operator CRDs installed.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: api-metrics
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack    # must match Prometheus operator's serviceMonitorSelector
+spec:
+  namespaceSelector:
+    matchNames:
+      - api-production
+  selector:
+    matchLabels:
+      app: api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
